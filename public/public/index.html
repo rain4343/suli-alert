@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="ckb" dir="rtl" data-level="safe">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>suli-alert - ئاگادارکردنەوەی پێشوەختە لە مەترسی لافاو</title>
+<meta name="theme-color" content="#0A1622">
+<meta name="description" content="suli-alert: ئاگادارکردنەوەی پێشوەختە بۆ قوتابخانەکان لە بارانبارین و لافاو">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  // Design tokens. Everything below is expressed as Tailwind utilities that use these.
+  tailwind.config = {
+    theme: {
+      extend: {
+        fontFamily: { kj: ['KJino', 'Tahoma', 'sans-serif'] },
+        colors: {
+          night: '#0A1622', ink: '#11223A', mist: '#A9BCD0', paper: '#EEF3F7',
+          safe: '#2DD4BF', warn: '#F5B335', danger: '#F0474F',
+          accent: 'var(--accent)',
+        },
+      },
+    },
+  };
+</script>
+<style>
+  /* Only what Tailwind cannot express: the theme variable driven by data-level,
+     the font file, the JS-toggled .active state, and third-party overrides. */
+  @font-face { font-family: 'KJino'; src: url('fonts/kjino.ttf') format('truetype'); font-display: swap; }
+  :root { --accent: #2DD4BF; }
+  html[data-level="warning"] { --accent: #F5B335; }
+  html[data-level="danger"]  { --accent: #F0474F; }
+  body { background-image: radial-gradient(1000px 500px at 85% -10%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 60%); transition: background-image .8s ease; }
+  .chip.active { background: var(--accent); border-color: var(--accent); color: #06121c; font-weight: 700; }
+  #list > button { background: transparent !important; border-radius: 0 !important; border-bottom: 1px solid rgba(169,188,208,.16) !important; padding: 14px 4px !important; }
+  #list > button:hover { background: rgba(255,255,255,.03) !important; }
+  #modal > div { background: #11223A !important; border: 1px solid rgba(169,188,208,.16) !important; border-radius: 8px !important; }
+  .leaflet-container { font-family: inherit; }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+</style>
+</head>
+<body class="font-kj bg-night text-paper min-h-screen antialiased">
+<canvas id="rain" aria-hidden="true" class="fixed inset-0 pointer-events-none z-0"></canvas>
+
+<div class="relative z-10 max-w-[1280px] mx-auto px-6">
+  <header class="flex flex-wrap gap-4 items-center justify-between py-5 border-b border-mist/20">
+    <div class="flex items-center gap-3.5">
+      <img src="images/logo-400.png" alt="لۆگۆی وەزارەتی پەروەردە" class="h-12 w-12 rounded-md bg-white p-1 object-contain">
+      <div>
+        <h1 class="text-lg font-bold leading-none">suli-alert</h1>
+        <p class="text-[13px] text-mist mt-1.5">ئاگادارکردنەوەی پێشوەختە لە مەترسی لافاو · قوتابخانەکانی شارباژێڕ</p>
+      </div>
+    </div>
+    <div class="flex flex-wrap items-center gap-2.5">
+      <span id="updated" class="text-sm text-mist"></span>
+      <button id="refresh" class="font-kj text-sm px-4 py-2 rounded-md border border-mist/20 hover:border-accent transition-colors">نوێکردنەوە</button>
+      <button id="copy" class="font-kj text-sm font-bold px-4 py-2 rounded-md bg-accent text-night border border-accent transition-opacity hover:opacity-90">ڕاپۆرتی مەترسی</button>
+    </div>
+  </header>
+
+  <section class="grid lg:grid-cols-[1.2fr_1fr] gap-10 items-end py-14">
+    <div>
+      <p class="text-sm text-mist">ڕەوشی گشتی · ٢٤ کاتژمێری داهاتوو</p>
+      <h2 id="hero-title" class="text-[clamp(30px,4.2vw,50px)] leading-snug font-bold mt-2.5">چاوەڕێی داتا...</h2>
+    </div>
+    <div class="grid grid-cols-2 lg:grid-cols-4">
+      <div class="px-4 border-r border-mist/20 last:border-r-0 max-lg:even:border-r-0">
+        <b id="k-total" class="block text-[42px] leading-none font-bold">0</b><span class="text-sm text-mist">کۆی قوتابخانەکان</span>
+      </div>
+      <div class="px-4 border-r border-mist/20 last:border-r-0 max-lg:even:border-r-0">
+        <b id="k-safe" class="block text-[42px] leading-none font-bold text-safe">0</b><span class="text-sm text-mist">سەلامەت</span>
+      </div>
+      <div class="px-4 border-r border-mist/20 last:border-r-0 max-lg:even:border-r-0">
+        <b id="k-warning" class="block text-[42px] leading-none font-bold text-warn">0</b><span class="text-sm text-mist">ئاگاداربوون</span>
+      </div>
+      <div class="px-4 border-r border-mist/20 last:border-r-0 max-lg:even:border-r-0">
+        <b id="k-danger" class="block text-[42px] leading-none font-bold text-danger">0</b><span class="text-sm text-mist">مەترسی لافاو</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="grid lg:grid-cols-[340px_1fr] border-t border-mist/20">
+    <aside class="flex flex-col gap-3.5 py-5 pr-5 border-l border-mist/20 max-h-[72vh] max-lg:max-h-none max-lg:border-l-0 max-lg:pr-0 max-lg:py-4">
+      <input id="search" type="search" placeholder="گەڕان بە ناوی قوتابخانە..."
+        class="font-kj text-base w-full bg-transparent border-0 border-b border-mist/20 py-2.5 px-0.5 text-paper placeholder:text-mist focus:outline-none focus:border-accent">
+      <div id="filters" class="flex flex-wrap gap-2">
+        <button data-f="all" class="chip active font-kj text-sm px-3.5 py-1.5 rounded-full border border-mist/20 text-mist">هەموو</button>
+        <button data-f="danger" class="chip font-kj text-sm px-3.5 py-1.5 rounded-full border border-mist/20 text-mist">مەترسی</button>
+        <button data-f="warning" class="chip font-kj text-sm px-3.5 py-1.5 rounded-full border border-mist/20 text-mist">ئاگاداربوون</button>
+        <button data-f="safe" class="chip font-kj text-sm px-3.5 py-1.5 rounded-full border border-mist/20 text-mist">سەلامەت</button>
+      </div>
+      <div id="list" class="flex-1 overflow-y-auto"></div>
+    </aside>
+    <div id="map" class="h-[72vh] min-h-[420px] max-lg:h-[60vh] bg-night"></div>
+  </section>
+
+  <section class="grid md:grid-cols-2 lg:grid-cols-[1fr_1.3fr_1.7fr] border-t border-mist/20 mt-10">
+    <div class="p-6 border-l border-mist/20 md:first:border-r-0 lg:first:border-r-0"><h3 class="text-[15px] font-normal text-mist mb-3.5">توزیعی ئاستی مەترسی</h3><div class="h-60"><canvas id="chart-risk"></canvas></div></div>
+    <div class="p-6 border-l border-mist/20 md:nth-child-2:border-l-0 lg:nth-child-2:border-l"><h3 class="text-[15px] font-normal text-mist mb-3.5">١٠ قوتابخانەی بارانبارترین</h3><div class="h-60"><canvas id="chart-top"></canvas></div></div>
+    <div class="p-6 border-l border-mist/20 md:col-span-2 lg:col-span-1"><h3 class="text-[15px] font-normal text-mist mb-3.5">ڕەوتی بارین بە ٤٨ کاتژمێر</h3><div class="h-60"><canvas id="chart-trend"></canvas></div></div>
+  </section>
+
+  <p id="status" class="text-sm text-mist py-6 pb-10"></p>
+</div>
+
+<div id="modal" class="hidden fixed inset-0 bg-black/70 z-[2000] flex items-center justify-center p-4">
+  <div class="w-full max-w-2xl p-6 relative max-h-[90vh] overflow-y-auto">
+    <button id="close" class="absolute top-3 left-3 text-mist hover:text-white text-2xl leading-none">×</button>
+    <div id="m-body"></div>
+  </div>
+</div>
+
+<div id="toast" class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 bg-ink border border-mist/20 px-4 py-2 rounded-lg text-sm z-[3000]"></div>
+
+<script>
+  // Quiet rain texture behind the page; off for users who prefer reduced motion
+  (() => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const c = document.getElementById('rain'), x = c.getContext('2d');
+    let drops = [];
+    const size = () => {
+      c.width = innerWidth; c.height = innerHeight;
+      drops = Array.from({ length: Math.round(innerWidth / 14) }, () => ({
+        x: Math.random() * c.width, y: Math.random() * c.height,
+        l: 10 + Math.random() * 18, s: 4 + Math.random() * 6,
+      }));
+    };
+    size(); addEventListener('resize', size);
+    (function frame() {
+      const color = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#2DD4BF';
+      x.clearRect(0, 0, c.width, c.height);
+      x.strokeStyle = color; x.globalAlpha = 0.1; x.lineWidth = 1; x.beginPath();
+      for (const d of drops) {
+        x.moveTo(d.x, d.y); x.lineTo(d.x - d.l * 0.25, d.y + d.l);
+        d.y += d.s; d.x -= d.s * 0.25;
+        if (d.y > c.height) { d.y = -20; d.x = Math.random() * c.width; }
+      }
+      x.stroke();
+      requestAnimationFrame(frame);
+    })();
+  })();
+</script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="gis.js"></script>
+<script src="charts.js"></script>
+<script src="app.js" defer></script>
+</body>
+</html>
