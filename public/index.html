@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Suli Alert — live community alerts for Sulaymaniyah</title>
+    <meta name="description" content="Report and follow power cuts, water outages, road closures, weather and safety alerts across Sulaymaniyah." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="masthead">
+      <div class="wrap masthead-inner">
+        <div class="brand">
+          <span class="beacon" aria-hidden="true"></span>
+          <div>
+            <h1>Suli Alert</h1>
+            <p class="tagline">What's happening in Sulaymaniyah, reported by neighbors.</p>
+          </div>
+        </div>
+        <div class="stats" aria-live="polite">
+          <div><strong id="stat-active">–</strong><span>active</span></div>
+          <div><strong id="stat-critical">–</strong><span>critical</span></div>
+        </div>
+      </div>
+    </header>
+
+    <main class="wrap layout">
+      <section class="feed" aria-labelledby="feed-heading">
+        <div class="feed-head">
+          <h2 id="feed-heading">Live alerts</h2>
+          <div class="segmented" role="tablist" aria-label="Status">
+            <button type="button" role="tab" data-status="active" aria-selected="true">Active</button>
+            <button type="button" role="tab" data-status="resolved" aria-selected="false">Resolved</button>
+            <button type="button" role="tab" data-status="all" aria-selected="false">All</button>
+          </div>
+        </div>
+
+        <div class="chips" id="category-filter" aria-label="Filter by category">
+          <button type="button" class="chip is-on" data-category="">Everything</button>
+          <button type="button" class="chip" data-category="power">⚡ Power</button>
+          <button type="button" class="chip" data-category="water">💧 Water</button>
+          <button type="button" class="chip" data-category="traffic">🚧 Traffic</button>
+          <button type="button" class="chip" data-category="weather">🌧 Weather</button>
+          <button type="button" class="chip" data-category="safety">🛡 Safety</button>
+          <button type="button" class="chip" data-category="other">• Other</button>
+        </div>
+
+        <ol class="alert-list" id="alert-list" aria-live="polite"></ol>
+        <p class="empty" id="empty" hidden>No alerts here. Quiet day in Suli.</p>
+      </section>
+
+      <aside class="report" aria-labelledby="report-heading">
+        <h2 id="report-heading">Report something</h2>
+        <form id="report-form" novalidate>
+          <label>
+            <span>What's happening?</span>
+            <input name="title" maxlength="120" required placeholder="No electricity since 2pm" />
+          </label>
+
+          <div class="row">
+            <label>
+              <span>Category</span>
+              <select name="category" required>
+                <option value="power">Power</option>
+                <option value="water">Water</option>
+                <option value="traffic">Traffic</option>
+                <option value="weather">Weather</option>
+                <option value="safety">Safety</option>
+                <option value="other">Other</option>
+              </select>
+            </label>
+            <label>
+              <span>Severity</span>
+              <select name="severity">
+                <option value="info">Info</option>
+                <option value="warning">Warning</option>
+                <option value="critical">Critical</option>
+              </select>
+            </label>
+          </div>
+
+          <label>
+            <span>Neighborhood</span>
+            <input name="neighborhood" list="neighborhoods" maxlength="80" required placeholder="e.g. Bakhtiari" />
+            <datalist id="neighborhoods">
+              <option value="Azadi"></option>
+              <option value="Ashti"></option>
+              <option value="Bakhtiari"></option>
+              <option value="Bakrajo"></option>
+              <option value="Bazaar"></option>
+              <option value="Goizha"></option>
+              <option value="Kani Askan"></option>
+              <option value="Malkandi"></option>
+              <option value="Raparin"></option>
+              <option value="Salim Street"></option>
+              <option value="Sarchinar"></option>
+              <option value="Shorsh"></option>
+            </datalist>
+          </label>
+
+          <label>
+            <span>Details <em>(optional)</em></span>
+            <textarea name="details" rows="3" maxlength="1000" placeholder="Which streets, since when, any updates…"></textarea>
+          </label>
+
+          <button type="submit" class="primary">Post alert</button>
+          <p class="form-msg" id="form-msg" role="status"></p>
+        </form>
+      </aside>
+    </main>
+
+    <template id="alert-template">
+      <li class="alert">
+        <div class="alert-icon" aria-hidden="true"></div>
+        <div class="alert-body">
+          <div class="alert-meta">
+            <span class="sev"></span>
+            <span class="where"></span>
+            <time></time>
+          </div>
+          <h3></h3>
+          <p class="details"></p>
+          <div class="alert-actions">
+            <button type="button" class="ghost confirm"></button>
+            <button type="button" class="ghost resolve">Mark resolved</button>
+          </div>
+        </div>
+      </li>
+    </template>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>
